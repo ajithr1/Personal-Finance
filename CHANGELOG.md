@@ -28,6 +28,14 @@ Stable baseline of the Personal Finance tracker.
 - Sanitized professional review of V1.0.0.
 - Roadmap: V1.1 Trust, V1.2 Control, V2 Insight.
 
+### Codebase
+
+- Clean-room implementation from the specification: zero-dependency web
+  app (Week, Month, Year, Loans, Savings, Net Worth, Accounts), pure
+  tested finance core, local-first storage with JSON export/import.
+- Hero figure is Safe to spend (Bank − pending), addressing the main
+  review finding.
+
 ### Known limitations
 
 - Several “left” figures can appear at once; V1.1 introduces one Safe-to-spend

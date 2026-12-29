@@ -4,10 +4,22 @@ Personal Finance is a private household finance tracker, currently at **V1.0.0**
 It brings weekly spending, monthly cash flow, yearly fixed payments, loans,
 savings, net worth, and third-party accounts into one place.
 
-> This repository currently contains documentation only: the V1.0.0
-> specification, a professional review, and the roadmap. It does not contain
-> application source code, personal financial data, credentials, or external
-> data-source identifiers.
+> Clean-room codebase built from the V1.0.0 specification, plus the
+> specification, professional review, and roadmap. It contains no personal
+> financial data, credentials, or external data-source identifiers.
+
+## Run it
+
+Zero dependencies, no build step:
+
+```bash
+npm start        # http://localhost:4173
+npm run check    # syntax check + unit tests
+```
+
+Or open `index.html` from any static host. Data stays in your browser
+(localStorage); export/import JSON from the footer. See
+[docs/architecture.md](docs/architecture.md).
 
 ## Product model
 
@@ -41,6 +53,7 @@ savings, net worth, and third-party accounts into one place.
 
 ## Documentation
 
+- [Architecture](docs/architecture.md)
 - [V1.0.0 specification](docs/specification.md)
 - [V1.0.0 professional review](docs/review-v1.0.0.md)
 - [Roadmap](docs/roadmap.md)
