@@ -1,5 +1,5 @@
 /**
- * Personal Finance V1.1.0 — private Google Sheet backend (Apps Script).
+ * Personal Finance V1.1.1 — private Google Sheet backend (Apps Script).
  *
  * This script is BOUND to Ajith's private Personal Finance spreadsheet
  * (Extensions -> Apps Script inside that sheet), so no sheet ID exists in
@@ -53,7 +53,7 @@ var MAX_BODY_CHARS = 5000000;
 /* ---------------- entry points ---------------- */
 
 function doGet() {
-  return json_({ ok: true, service: 'personal-finance', version: '1.1.0',
+  return json_({ ok: true, service: 'personal-finance', version: '1.1.1',
     message: 'POST with a Google ID token. See docs/apps-script-backend.md.' });
 }
 

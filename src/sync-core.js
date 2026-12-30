@@ -75,6 +75,43 @@ export function isEmptyState(state) {
   return !hasData && !hasCategories;
 }
 
+// Remember-login (V1.1.1): auto sign-in is attempted on load only when a
+// sheet is configured and the user has not explicitly signed out on this
+// browser/device. Configs saved by V1.1.0 have no flag and default to on.
+export function shouldAutoSignIn(config) {
+  return Boolean(
+    config &&
+    isValidBackendUrl(config.backendUrl) &&
+    isValidClientId(config.clientId) &&
+    config.rememberLogin !== false,
+  );
+}
+
+// Decode (not verify) ID-token claims for display/expiry only. The backend
+// still verifies signature, audience, issuer, expiry and the email
+// allowlist on every request; nothing here grants access.
+export function parseIdTokenClaims(token) {
+  try {
+    const part = String(token ?? "").split(".")[1];
+    if (!part) return null;
+    const base64 = part.replace(/-/g, "+").replace(/_/g, "/")
+      .padEnd(Math.ceil(part.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(base64));
+    return {
+      email: typeof payload.email === "string" ? payload.email : null,
+      expiresAtMs: Number.isFinite(payload.exp) ? payload.exp * 1000 : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Fresh = not expired, with a small skew so we re-auth before the backend
+// rejects a token mid-sync. Unknown expiry is treated as not fresh.
+export function isTokenFresh(claims, nowMs = Date.now(), skewMs = 60000) {
+  return Boolean(claims?.expiresAtMs && claims.expiresAtMs - skewMs > nowMs);
+}
+
 // Split a long JSON string into sheet-cell-sized chunks (cell limit 50k).
 export function chunkString(text, size = 40000) {
   const chunks = [];

@@ -1,4 +1,4 @@
-// Personal Finance V1.1.0 — private Google Sheet sync + Jadoo expense flow.
+// Personal Finance V1.1.1 — private sheet sync, Jadoo flow, remembered login.
 // Pages: Week, Month, Year, Loans, Savings, Net Worth, Accounts.
 // All maths lives in finance-core.js; this file is rendering + events only.
 
@@ -14,7 +14,8 @@ import {
 import { loadState, saveState, exportStateJSON, importStateJSON, newId } from "./store.js";
 import {
   loadSyncConfig, saveSyncConfig, clearSyncConfig, signInWithGoogle,
-  isSignedIn, signedInEmail, signOut, fetchServerState, pushServerState,
+  tryAutoSignIn, isSignedIn, signedInEmail, signOut,
+  fetchServerState, pushServerState,
 } from "./api.js";
 import { isEmptyState, mergeSpends } from "./sync-core.js";
 
@@ -27,7 +28,7 @@ const PAGES = ["Week", "Month", "Year", "Loans", "Savings", "Net Worth", "Accoun
 let state = loadState();
 let syncConfig = loadSyncConfig();
 let serverRevision = null;
-let syncStatus = syncConfig ? "Sheet configured — sign in to sync" : "Local only";
+let syncStatus = syncConfig ? "Signing in…" : "Local only";
 let syncTimer = null;
 let applyingServerState = false;
 const todayISO = toISODate(new Date());
@@ -67,7 +68,9 @@ function queueSync() {
 }
 
 async function syncNow() {
-  if (!syncConfig || !isSignedIn()) return;
+  if (!syncConfig) return;
+  // Token expired while the page stayed open: silently re-auth first.
+  if (!isSignedIn() && !(await tryAutoSignIn(syncConfig))) return;
   try {
     const result = await pushServerState(syncConfig, state, serverRevision ?? 0);
     serverRevision = result.revision;
@@ -97,6 +100,36 @@ async function syncNow() {
   render();
 }
 
+async function pullServerState() {
+  const server = await fetchServerState(syncConfig);
+  serverRevision = server.revision;
+  if (isEmptyState(server.state) && !isEmptyState(state)) {
+    await pushServerState(syncConfig, state, serverRevision)
+      .then((r) => { serverRevision = r.revision; });
+    syncStatus = `Uploaded local data to sheet · rev ${serverRevision}`;
+  } else {
+    applyingServerState = true;
+    state = server.state;
+    saveState(state);
+    applyingServerState = false;
+    syncStatus = `Synced from sheet · rev ${serverRevision}`;
+  }
+}
+
+// Remembered login: on load, silently sign in on this device/browser and
+// sync. If unavailable (signed out, new device, Google session expired),
+// stay local and leave the Sign in button visible — no prompt loop.
+async function autoConnect() {
+  if (!syncConfig) return;
+  if (await tryAutoSignIn(syncConfig)) {
+    try { await pullServerState(); }
+    catch (error) { syncStatus = `Sync error: ${error.message}`; }
+  } else {
+    syncStatus = "Sheet configured — sign in to sync";
+  }
+  render();
+}
+
 async function connectSheet() {
   if (!syncConfig) {
     const backendUrl = prompt("Apps Script web-app URL (…/exec)");
@@ -110,19 +143,7 @@ async function connectSheet() {
   try {
     syncStatus = "Signing in…"; render();
     await signInWithGoogle(syncConfig.clientId);
-    const server = await fetchServerState(syncConfig);
-    serverRevision = server.revision;
-    if (isEmptyState(server.state) && !isEmptyState(state)) {
-      await pushServerState(syncConfig, state, serverRevision)
-        .then((r) => { serverRevision = r.revision; });
-      syncStatus = `Uploaded local data to sheet · rev ${serverRevision}`;
-    } else {
-      applyingServerState = true;
-      state = server.state;
-      saveState(state);
-      applyingServerState = false;
-      syncStatus = `Synced from sheet · rev ${serverRevision}`;
-    }
+    await pullServerState();
   } catch (error) {
     syncStatus = `Sync error: ${error.message}`;
   }
@@ -625,7 +646,7 @@ const RENDERERS = {
 
 function render() {
   app.innerHTML = `
-    <header><h1>Personal Finance</h1><span class="muted">V1.1.0</span></header>
+    <header><h1>Personal Finance</h1><span class="muted">V1.1.1</span></header>
     <nav aria-label="Pages">${PAGES.map((page) => `
       <button data-action="page" data-id="${page}" class="${ui.page === page ? "active" : ""}"
         aria-current="${ui.page === page ? "page" : "false"}">${page}</button>`).join("")}
@@ -639,7 +660,7 @@ function render() {
            <button data-action="sync-signout">Sign out (${esc(signedInEmail() ?? "")})</button>`
         : `<button data-action="sync-connect">${syncConfig ? "Sign in & sync sheet" : "Connect private sheet"}</button>`}
       ${syncConfig ? `<button data-action="sync-forget">Forget sheet</button>` : ""}
-      <span class="muted">${esc(syncStatus)} · V1.1.0</span>
+      <span class="muted">${esc(syncStatus)} · V1.1.1</span>
     </footer>`;
   const search = document.querySelector("#account-search");
   search?.addEventListener("input", (event) => {
@@ -1010,3 +1031,4 @@ app.addEventListener("submit", (event) => {
 });
 
 render();
+autoConnect();
