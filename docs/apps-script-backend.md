@@ -1,4 +1,4 @@
-# Private Google Sheet backend (V1.1.0)
+# Private Google Sheet backend (V1.1.1)
 
 The GitHub Pages website is **public code with no data**. Your financial data
 stays in your **private Google Sheet**. This backend connects the two without
@@ -24,8 +24,15 @@ Private Google Sheet  PF_* tabs  ◄── Jadoo writes expense rows here
   email against the `ALLOWED_EMAILS` script property. Knowing the web-app
   URL alone grants nothing.
 - The website stores only the backend URL + OAuth client ID (both public
-  identifiers) in that browser's localStorage. The ID token is kept in
-  memory only and expires with the session.
+  identifiers) and a remembered-login flag/email in that browser's
+  localStorage. The ID token is kept in memory only.
+- **Remembered login (V1.1.1):** after the first manual sign-in, opening
+  the site on the same device/browser silently signs in again (Google One
+  Tap auto-select) and syncs — no login prompt every time. This works only
+  while that browser has a Google session and prior consent. Explicit
+  **Sign out** disables auto-select on that browser; a new device/browser
+  or an expired Google session asks for manual sign-in once. No token is
+  stored, and the allowlist check is unchanged.
 
 ## One-time setup (Ajith, ~10 minutes)
 

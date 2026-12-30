@@ -1,5 +1,36 @@
 # Changelog
 
+## V1.1.1
+
+Remembered login: no Google sign-in prompt on every visit.
+
+### Added
+
+- Silent auto sign-in on page load (Google One Tap auto-select) when a
+  private sheet is configured on this browser/device, followed by an
+  automatic sheet sync. Token expiry while the page stays open also
+  re-authenticates silently before the next sync.
+- Remembered-login flag + email stored with the sync config in this
+  browser only. Explicit **Sign out** disables Google auto-select and
+  clears the flag, so the next load does not sign back in; manual sign-in
+  turns remembering back on. **Forget sheet** clears everything.
+
+### Changed
+
+- Version is V1.1.1 everywhere: `package.json`, website header/footer,
+  README, Apps Script backend version, and this changelog.
+- Signed-in state now respects ID-token expiry instead of treating a
+  stale in-memory token as signed in.
+
+### Security
+
+- No token, password, or secret is stored: the short-lived ID token stays
+  in memory only and Google re-issues it silently only when this browser
+  still has a Google session and prior consent. A new device/browser, a
+  signed-out Google session, or explicit sign-out requires manual sign-in.
+- Backend verification and the Ajith/Sony email allowlist are unchanged;
+  auto sign-in does not widen who can access the private sheet.
+
 ## V1.1.0
 
 Private Google Sheet backend + Jadoo expense update flow. The public

@@ -1,6 +1,6 @@
 # Personal Finance
 
-Personal Finance is a private household finance tracker, currently at **V1.1.0**.
+Personal Finance is a private household finance tracker, currently at **V1.1.1**.
 It brings weekly spending, monthly cash flow, yearly fixed payments, loans,
 savings, net worth, and third-party accounts into one place.
 
@@ -78,6 +78,6 @@ export/import. Jadoo adds expenses directly to the private sheet; see
 
 ## Status
 
-**V1.1.0** adds the private Google Sheet backend (Apps Script, Google
-sign-in + Ajith/Sony allowlist) and the Jadoo expense update flow, on top of
-the V1.0.0 baseline. Next planned: V1.2 — Control. See the roadmap.
+**V1.1.1** adds remembered login (silent Google auto sign-in on the same
+device/browser) on top of V1.1.0's private Google Sheet backend (Apps
+Script, Google sign-in + Ajith/Sony allowlist) and Jadoo expense flow. Next planned: V1.2 — Control. See the roadmap.

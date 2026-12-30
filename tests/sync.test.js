@@ -3,8 +3,24 @@ import assert from "node:assert/strict";
 import {
   isValidBackendUrl, isValidClientId, idempotencyKeyForSpend,
   isDuplicateSpend, mergeSpends, isEmptyState, chunkString,
+  shouldAutoSignIn, parseIdTokenClaims, isTokenFresh,
 } from "../src/sync-core.js";
-import { loadSyncConfig, saveSyncConfig } from "../src/api.js";
+import {
+  loadSyncConfig, saveSyncConfig, signOut, tryAutoSignIn, isSignedIn,
+} from "../src/api.js";
+
+const memoryStorage = () => {
+  const store = new Map();
+  return {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+};
+const validConfig = {
+  backendUrl: "https://script.google.com/macros/s/DEPLOYMENT_ID/exec",
+  clientId: "123-abc.apps.googleusercontent.com",
+};
 
 test("backend URL must be an Apps Script /exec URL", () => {
   assert.equal(isValidBackendUrl("https://script.google.com/macros/s/DEPLOYMENT_ID/exec"), true);
@@ -75,4 +91,43 @@ test("chunkString splits and rejoins losslessly", () => {
   assert.equal(chunks.length, 3);
   assert.equal(chunks.join(""), text);
   assert.deepEqual(chunkString(""), [""]);
+});
+
+test("remembered login defaults on, explicit sign-out turns it off", () => {
+  const storage = memoryStorage();
+  // V1.1.0 configs have no flag: auto sign-in still applies.
+  assert.equal(shouldAutoSignIn(validConfig), true);
+  const saved = saveSyncConfig(validConfig, storage);
+  assert.equal(saved.rememberLogin, true);
+  assert.equal(shouldAutoSignIn(loadSyncConfig(storage)), true);
+  signOut(storage);
+  const after = loadSyncConfig(storage);
+  assert.equal(after.rememberLogin, false);
+  assert.equal(after.rememberedEmail, null);
+  assert.equal(shouldAutoSignIn(after), false);
+  assert.equal(isSignedIn(), false);
+});
+
+test("shouldAutoSignIn rejects missing/invalid config", () => {
+  assert.equal(shouldAutoSignIn(null), false);
+  assert.equal(shouldAutoSignIn({ backendUrl: "https://evil.example/x", clientId: validConfig.clientId }), false);
+  assert.equal(shouldAutoSignIn({ ...validConfig, rememberLogin: false }), false);
+});
+
+test("tryAutoSignIn is a no-op when signed out / not configured", async () => {
+  assert.equal(await tryAutoSignIn(null), null);
+  assert.equal(await tryAutoSignIn({ ...validConfig, rememberLogin: false }), null);
+});
+
+test("ID token claims parse email/expiry; freshness respects skew", () => {
+  const payload = Buffer.from(JSON.stringify({ email: "a@example.com", exp: 2000000000 }))
+    .toString("base64url");
+  const claims = parseIdTokenClaims(`header.${payload}.signature`);
+  assert.equal(claims.email, "a@example.com");
+  assert.equal(claims.expiresAtMs, 2000000000000);
+  assert.equal(isTokenFresh(claims, 2000000000000 - 120000), true);
+  assert.equal(isTokenFresh(claims, 2000000000000 - 30000), false);
+  assert.equal(isTokenFresh(claims, 2000000000000 + 1), false);
+  assert.equal(parseIdTokenClaims("not-a-jwt"), null);
+  assert.equal(isTokenFresh(null), false);
 });
