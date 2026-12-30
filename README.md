@@ -1,6 +1,6 @@
 # Personal Finance
 
-Personal Finance is a private household finance tracker, currently at **V1.0.0**.
+Personal Finance is a private household finance tracker, currently at **V1.1.0**.
 It brings weekly spending, monthly cash flow, yearly fixed payments, loans,
 savings, net worth, and third-party accounts into one place.
 
@@ -17,15 +17,19 @@ npm start        # http://localhost:4173
 npm run check    # syntax check + unit tests
 ```
 
-Or open `index.html` from any static host. Data stays in your browser
-(localStorage); export/import JSON from the footer. See
-[docs/architecture.md](docs/architecture.md).
+Or open `index.html` from any static host (the public GitHub Pages site is
+empty code only). Connect your private Google Sheet from the footer —
+**Connect private sheet** — to sync real data; see
+[docs/apps-script-backend.md](docs/apps-script-backend.md). Without a sheet
+connection, data stays in your browser (localStorage) with JSON
+export/import. Jadoo adds expenses directly to the private sheet; see
+[docs/jadoo-expense-flow.md](docs/jadoo-expense-flow.md).
 
 ## Product model
 
 - One combined **Bank** account for counted spending; there is no separate
   Budget/Extra account split.
-- A configurable daily allowance guides spending. The V1.0.0 default is
+- A configurable daily allowance guides spending. The default is
   ₹680/day, equivalent to ₹4,760 for a full seven-day week.
 - Salary is credited to Bank. Paid monthly categories, the fixed-payments
   reserve, and counted spends deduct from Bank.
@@ -54,6 +58,8 @@ Or open `index.html` from any static host. Data stays in your browser
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Private sheet backend (Apps Script)](docs/apps-script-backend.md)
+- [Jadoo expense update flow](docs/jadoo-expense-flow.md)
 - [V1.0.0 specification](docs/specification.md)
 - [V1.0.0 professional review](docs/review-v1.0.0.md)
 - [Roadmap](docs/roadmap.md)
@@ -72,6 +78,6 @@ Or open `index.html` from any static host. Data stays in your browser
 
 ## Status
 
-V1.0.0 is the stable baseline. The next planned release is **V1.1 — Trust**,
-focused on one trustworthy “Safe to spend” number, clearer history, honest
-net-worth completeness, and undo/duplicate safeguards. See the roadmap.
+**V1.1.0** adds the private Google Sheet backend (Apps Script, Google
+sign-in + Ajith/Sony allowlist) and the Jadoo expense update flow, on top of
+the V1.0.0 baseline. Next planned: V1.2 — Control. See the roadmap.

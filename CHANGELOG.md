@@ -1,5 +1,46 @@
 # Changelog
 
+## V1.1.0
+
+Private Google Sheet backend + Jadoo expense update flow. The public
+GitHub Pages site stays empty code; real data lives only in the private
+sheet, visible to Ajith and Sony after Google sign-in.
+
+### Added
+
+- Apps Script backend (`apps-script/Code.gs`) bound to the private sheet —
+  no sheet ID in code — with `PF_*` tabs for spends, settings, monthly
+  cash flow, canonical state, and an audit log.
+- Website sheet sync: Connect private sheet, Google sign-in, background
+  sync with visible status/revision, Sync now, sign out, forget sheet.
+- Jadoo expense flow (`docs/jadoo-expense-flow.md`): duplicate-checked
+  expense rows appended to `PF_Spends`, budget/category updates via
+  `PF_Settings` / `PF_CashFlow`, tombstone deletes, confirm-back rule.
+- Setup guide (`docs/apps-script-backend.md`) with the one-time Google
+  authorization steps only Ajith can do.
+- Sync unit tests (config validation, idempotency, duplicate detection,
+  conflict merge, state chunking).
+
+### Changed
+
+- Version is V1.1.0 everywhere: `package.json`, website header/footer,
+  README, and this changelog.
+- Local-only storage is now the fallback; a connected sheet is the shared
+  source of truth for Ajith and Sony.
+- Revision conflicts (Jadoo/Sony changed the sheet meanwhile) merge spends
+  by ID instead of overwriting.
+
+### Security
+
+- Every backend request requires a Google ID token verified server-side
+  (audience, issuer, expiry, verified email) plus an email allowlist in
+  Script Properties. The backend URL alone grants nothing.
+- No sheet ID, secret, token, or personal data in the public repo/website;
+  backend URL + OAuth client ID are public identifiers kept in the
+  browser, ID token in memory only.
+- Spreadsheet formula-injection escaping for text cells; audit log of
+  writes; least-privilege Apps Script scopes (current spreadsheet only).
+
 ## V1.0.0
 
 Stable baseline of the Personal Finance tracker.
