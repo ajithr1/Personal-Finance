@@ -15,6 +15,9 @@ index.html            entry point
 src/finance-core.js   pure maths: allowance, weeks, Bank/Loan settlement,
                       cash flow, fixed reserve, loans, net worth, ledgers
 src/store.js          local-first state (localStorage), export/import JSON
+src/api.js            Apps Script backend client (Google sign-in, sync)
+src/sync-core.js      pure sync helpers (validation, merge, idempotency)
+apps-script/Code.gs   private sheet backend (bound script, allowlist auth)
 src/app.js            rendering + events for the seven pages
 src/styles.css        compact, numbers-first, light + dark, phone-first
 server.js             tiny static server for local use
@@ -42,13 +45,17 @@ tests/                unit tests for the finance core
 
 ## Data and privacy
 
-- State is stored only in the browser (`localStorage`, key
-  `personal-finance-v1`). Nothing is sent anywhere.
-- Export/import JSON is an explicit user action (footer buttons).
+- V1.1.0: state syncs to the private Google Sheet through a bound Apps
+  Script backend (Google ID token + Ajith/Sony email allowlist). The
+  public site contains no data, sheet ID, or secrets. See
+  [apps-script-backend.md](apps-script-backend.md).
+- Without a sheet connection, state stays in the browser (`localStorage`,
+  key `personal-finance-v1`); export/import JSON remains available.
+- Jadoo adds expenses as rows in the private sheet (`PF_Spends`); the
+  backend merges them into canonical state on sync. See
+  [jadoo-expense-flow.md](jadoo-expense-flow.md).
 - The repository contains no personal data, credentials, or external
   data-source identifiers. `.gitignore` blocks export files.
-- A future sync adapter can implement the `loadState`/`saveState` shape in
-  `src/store.js` without touching the finance core or pages.
 
 ## Verify
 

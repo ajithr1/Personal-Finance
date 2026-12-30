@@ -1,4 +1,4 @@
-// Personal Finance V1.0.0 — clean-room rebuild from docs/specification.md.
+// Personal Finance V1.1.0 — private Google Sheet sync + Jadoo expense flow.
 // Pages: Week, Month, Year, Loans, Savings, Net Worth, Accounts.
 // All maths lives in finance-core.js; this file is rendering + events only.
 
@@ -12,6 +12,11 @@ import {
   schemeProgress, formatPaise, rupeesToPaise,
 } from "./finance-core.js";
 import { loadState, saveState, exportStateJSON, importStateJSON, newId } from "./store.js";
+import {
+  loadSyncConfig, saveSyncConfig, clearSyncConfig, signInWithGoogle,
+  isSignedIn, signedInEmail, signOut, fetchServerState, pushServerState,
+} from "./api.js";
+import { isEmptyState, mergeSpends } from "./sync-core.js";
 
 const CATEGORIES = [
   "Groceries", "Outside Food", "Shopping", "Travel", "Bills & Fees",
@@ -20,6 +25,11 @@ const CATEGORIES = [
 const PAGES = ["Week", "Month", "Year", "Loans", "Savings", "Net Worth", "Accounts"];
 
 let state = loadState();
+let syncConfig = loadSyncConfig();
+let serverRevision = null;
+let syncStatus = syncConfig ? "Sheet configured — sign in to sync" : "Local only";
+let syncTimer = null;
+let applyingServerState = false;
 const todayISO = toISODate(new Date());
 const ui = {
   page: "Week",
@@ -43,6 +53,79 @@ const esc = (value) =>
 
 function persist() {
   saveState(state);
+  render();
+  queueSync();
+}
+
+// Background sync to the private sheet. Local save is instant; the sheet
+// write is debounced and its status stays visible in the footer.
+function queueSync() {
+  if (!syncConfig || !isSignedIn() || applyingServerState) return;
+  syncStatus = "Syncing…";
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, 600);
+}
+
+async function syncNow() {
+  if (!syncConfig || !isSignedIn()) return;
+  try {
+    const result = await pushServerState(syncConfig, state, serverRevision ?? 0);
+    serverRevision = result.revision;
+    syncStatus = `Synced to sheet · rev ${serverRevision}`;
+  } catch (error) {
+    if (error.code === "conflict") {
+      // Jadoo (or Sony) changed the sheet meanwhile: pull latest, union
+      // spends so neither side loses a transaction, then push again.
+      try {
+        const latest = await fetchServerState(syncConfig);
+        const localSpends = state.spends;
+        applyingServerState = true;
+        state = { ...latest.state, spends: mergeSpends(latest.state.spends, localSpends) };
+        serverRevision = latest.revision;
+        saveState(state);
+        applyingServerState = false;
+        const retry = await pushServerState(syncConfig, state, serverRevision);
+        serverRevision = retry.revision;
+        syncStatus = `Synced after merge · rev ${serverRevision}`;
+      } catch (retryError) {
+        syncStatus = `Sync error: ${retryError.message}`;
+      }
+    } else {
+      syncStatus = `Sync error: ${error.message}`;
+    }
+  }
+  render();
+}
+
+async function connectSheet() {
+  if (!syncConfig) {
+    const backendUrl = prompt("Apps Script web-app URL (…/exec)");
+    if (!backendUrl) return;
+    const clientId = prompt("Google OAuth client ID (…apps.googleusercontent.com)");
+    if (!clientId) return;
+    try {
+      syncConfig = saveSyncConfig({ backendUrl, clientId });
+    } catch (error) { alert(error.message); return; }
+  }
+  try {
+    syncStatus = "Signing in…"; render();
+    await signInWithGoogle(syncConfig.clientId);
+    const server = await fetchServerState(syncConfig);
+    serverRevision = server.revision;
+    if (isEmptyState(server.state) && !isEmptyState(state)) {
+      await pushServerState(syncConfig, state, serverRevision)
+        .then((r) => { serverRevision = r.revision; });
+      syncStatus = `Uploaded local data to sheet · rev ${serverRevision}`;
+    } else {
+      applyingServerState = true;
+      state = server.state;
+      saveState(state);
+      applyingServerState = false;
+      syncStatus = `Synced from sheet · rev ${serverRevision}`;
+    }
+  } catch (error) {
+    syncStatus = `Sync error: ${error.message}`;
+  }
   render();
 }
 
@@ -542,7 +625,7 @@ const RENDERERS = {
 
 function render() {
   app.innerHTML = `
-    <header><h1>Personal Finance</h1><span class="muted">V1.0.0</span></header>
+    <header><h1>Personal Finance</h1><span class="muted">V1.1.0</span></header>
     <nav aria-label="Pages">${PAGES.map((page) => `
       <button data-action="page" data-id="${page}" class="${ui.page === page ? "active" : ""}"
         aria-current="${ui.page === page ? "page" : "false"}">${page}</button>`).join("")}
@@ -551,7 +634,12 @@ function render() {
     <footer>
       <button data-action="export">Export JSON</button>
       <label class="import-label">Import JSON<input id="import-file" type="file" accept="application/json" hidden></label>
-      <span class="muted">Data stays in this browser.</span>
+      ${isSignedIn()
+        ? `<button data-action="sync-now">Sync now</button>
+           <button data-action="sync-signout">Sign out (${esc(signedInEmail() ?? "")})</button>`
+        : `<button data-action="sync-connect">${syncConfig ? "Sign in & sync sheet" : "Connect private sheet"}</button>`}
+      ${syncConfig ? `<button data-action="sync-forget">Forget sheet</button>` : ""}
+      <span class="muted">${esc(syncStatus)} · V1.1.0</span>
     </footer>`;
   const search = document.querySelector("#account-search");
   search?.addEventListener("input", (event) => {
@@ -850,6 +938,27 @@ const actions = {
     }
   },
 
+  "sync-connect": () => connectSheet(),
+  "sync-now": async () => {
+    try {
+      const server = await fetchServerState(syncConfig);
+      applyingServerState = true;
+      state = { ...server.state, spends: mergeSpends(server.state.spends, state.spends) };
+      serverRevision = server.revision;
+      saveState(state);
+      applyingServerState = false;
+      syncStatus = `Synced from sheet · rev ${serverRevision}`;
+      render();
+      queueSync();
+    } catch (error) { syncStatus = `Sync error: ${error.message}`; render(); }
+  },
+  "sync-signout": () => { signOut(); syncStatus = "Signed out — local only"; render(); },
+  "sync-forget": () => {
+    if (confirm("Forget sheet connection on this browser? Sheet data is not deleted.")) {
+      clearSyncConfig(); syncConfig = null; serverRevision = null;
+      syncStatus = "Local only"; render();
+    }
+  },
   export: () => {
     const blob = new Blob([exportStateJSON(state)], { type: "application/json" });
     const link = document.createElement("a");
